@@ -1,3 +1,14 @@
+## 2.0.1
+
+* Fix the horizontal scrollbar with pinned columns: its track ended about one
+  pinned width before the right edge of the table and the thumb was sized
+  wrong. The scrollbar now sits on an 8 px strip under the scrolling columns,
+  whose own scrollable is linked to the rows, so the track spans exactly the
+  scrolling part.
+* Internals: `LinkedScrollGroup.newController(notifies: true)` gives a member
+  that follows the group with `jumpTo`, so the scrollbar listening to it
+  stays in step.
+
 ## 2.0.0
 
 ### Breaking changes

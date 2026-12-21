@@ -22,7 +22,13 @@ class LinkedScrollGroup {
   /// A new controller in this group. One controller may serve many
   /// scrollables (the rows); give a scrollbar a controller of its own, since
   /// a scrollbar needs exactly one position.
-  ScrollController newController() => _LinkedScrollController(this);
+  ///
+  /// With [notifies], a scrollable of this controller follows the group with
+  /// [ScrollPosition.jumpTo] instead of [ScrollPosition.forcePixels], so it
+  /// sends scroll notifications: use it for the scrollable a [Scrollbar]
+  /// listens to.
+  ScrollController newController({bool notifies = false}) =>
+      _LinkedScrollController(this, notifies: notifies);
 
   /// Whether [notification] comes from a scrollable of this group.
   bool owns(ScrollNotification notification) {
@@ -60,9 +66,11 @@ class LinkedScrollGroup {
 }
 
 class _LinkedScrollController extends ScrollController {
-  _LinkedScrollController(this.group) : super(keepScrollOffset: false);
+  _LinkedScrollController(this.group, {required this.notifies})
+      : super(keepScrollOffset: false);
 
   final LinkedScrollGroup group;
+  final bool notifies;
 
   @override
   ScrollPosition createScrollPosition(
@@ -75,6 +83,7 @@ class _LinkedScrollController extends ScrollController {
       context: context,
       initialPixels: group.offset,
       oldPosition: oldPosition,
+      notifies: notifies,
     );
   }
 
@@ -97,10 +106,18 @@ class _LinkedScrollPosition extends ScrollPositionWithSingleContext {
     required super.context,
     super.initialPixels,
     super.oldPosition,
+    required this.notifies,
   }) : super(keepScrollOffset: false);
+
+  final bool notifies;
 
   void _follow(double value) {
     if (!hasPixels || value == pixels) return;
+    if (notifies) {
+      // jumpTo also stops a running fling or animation.
+      jumpTo(value);
+      return;
+    }
     // Stop a fling or animation this position was running on its own, so it
     // does not fight the scrollable that is driving the group now.
     if (activity is! IdleScrollActivity) goIdle();
