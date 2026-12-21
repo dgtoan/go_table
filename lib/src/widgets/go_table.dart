@@ -9,7 +9,7 @@ class GoTable<T> extends StatelessWidget {
   const GoTable({
     super.key,
     required this.data,
-    this.minWidth = 800,
+    this.flexMinWidth = 0,
     required this.columns,
     this.showFooter = true,
     this.availableRowsPerPage = const [10, 20, 50],
@@ -21,7 +21,14 @@ class GoTable<T> extends StatelessWidget {
   });
 
   final List<T> data;
-  final double minWidth;
+
+  /// Width shared by the flex columns when the table has to scroll.
+  ///
+  /// The table is never narrower than the sum of the fixed column widths,
+  /// the dividers and this value, so adding a fixed column no longer squeezes
+  /// the flex columns. When the screen is wider, the flex columns take all
+  /// the extra space. Ignored when no column uses flex.
+  final double flexMinWidth;
   final List<GoTableColumn<T>> columns;
   final bool showFooter;
   final List<int> availableRowsPerPage;
@@ -38,7 +45,7 @@ class GoTable<T> extends StatelessWidget {
         Expanded(
           child: GoTableContent(
             data: data,
-            minWidth: minWidth,
+            flexMinWidth: flexMinWidth,
             columns: columns,
             actions: actions,
             baseRowIndex: (currentPage - 1) * rowsPerPage,

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:go_table/src/extensions/widget_list_separator.dart';
+import 'package:go_table/src/layout/go_table_layout.dart';
 import 'package:go_table/src/models/go_table_actions.dart';
 import 'package:go_table/src/models/go_table_column.dart';
 import 'package:go_table/src/models/go_table_decoration.dart';
+import 'package:go_table/src/widgets/go_table_split_row.dart';
 
 class GoTableRow<T> extends StatelessWidget {
   const GoTableRow({
@@ -11,6 +12,8 @@ class GoTableRow<T> extends StatelessWidget {
     required this.index,
     required this.data,
     required this.columns,
+    required this.layout,
+    required this.scrollController,
     required this.decoration,
     this.actions,
   });
@@ -19,6 +22,10 @@ class GoTableRow<T> extends StatelessWidget {
   final int index;
   final List<T> data;
   final List<GoTableColumn<T>> columns;
+  final GoTableLayout layout;
+
+  /// Horizontal controller shared by all rows (see `LinkedScrollGroup`).
+  final ScrollController scrollController;
   final GoTableDecoration decoration;
   final GoTableActions<T>? actions;
 
@@ -32,41 +39,16 @@ class GoTableRow<T> extends StatelessWidget {
               : null,
           child: ColoredBox(
             color: decoration.rowBackgroundColor(index),
-            child: IntrinsicHeight(
-              child: Row(
-                children: columns
-                    .asMap()
-                    .entries
-                    .map((entry) {
-                      final columnIndex = entry.key;
-                      final column = entry.value;
-                      final rowData = data[index];
-
-                      final cellContent = _GoTableCell(
-                        rowData: rowData,
-                        column: column,
-                        rowIndex: index,
-                        columnIndex: columnIndex,
-                        actions: actions,
-                        decoration: decoration,
-                      );
-                      if (column.width != null) {
-                        return SizedBox(
-                          width: column.width,
-                          child: cellContent,
-                        );
-                      }
-                      return Expanded(
-                        flex: column.flex ?? 1,
-                        child: cellContent,
-                      );
-                    })
-                    .toList()
-                    .separatedBy(
-                      const VerticalDivider(
-                        width: 1,
-                      ),
-                    ),
+            child: GoTableSplitRow(
+              layout: layout,
+              controller: scrollController,
+              cellBuilder: (columnIndex) => _GoTableCell(
+                rowData: data[index],
+                column: columns[columnIndex],
+                rowIndex: index,
+                columnIndex: columnIndex,
+                actions: actions,
+                decoration: decoration,
               ),
             ),
           ),

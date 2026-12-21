@@ -28,7 +28,7 @@ dependencies:
   go_table:
     git:
       url: https://github.com/dgtoan/go_table.git
-      ref: v1.2.1
+      ref: v2.0.0
 ```
 
 Then run:
@@ -60,12 +60,28 @@ start using the package.
 
 ## Usage
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
 ```dart
-const like = 'sample';
+GoTable<Order>(
+  data: orders,
+  // Width shared by the flex columns when the table has to scroll.
+  flexMinWidth: 300,
+  columns: [
+    GoTableColumn(headerLabel: 'STT', width: 48, pinned: true,
+        cellBuilder: (i, _) => Text('${i + 1}')),
+    GoTableColumn(headerLabel: 'Code', width: 120, pinned: true,
+        cellBuilder: (_, o) => Text(o.code)),
+    GoTableColumn(headerLabel: 'Date', width: 100,
+        cellBuilder: (_, o) => Text(o.date)),
+    GoTableColumn(headerLabel: 'Note', flex: 1,
+        cellBuilder: (_, o) => Text(o.note)),
+  ],
+)
 ```
+
+- Fixed columns use `width`; long text columns use `flex`.
+- The table is at least `Σ width + dividers + 8 + flexMinWidth` wide and
+  scrolls horizontally below that.
+- `pinned` columns (fixed width only) stay on the left while scrolling.
 
 ## Additional information
 
