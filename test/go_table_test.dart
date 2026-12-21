@@ -384,7 +384,10 @@ void main() {
       expect(find.text('No data available'), findsOneWidget);
       await tester.drag(find.text('C1'), const Offset(-200, 0));
       await tester.pumpAndSettle();
-      expect(offsets(tester).single, greaterThan(0));
+      final all = offsets(tester);
+      expect(all, hasLength(2), reason: 'header and scrollbar strip');
+      expect(all.toSet(), hasLength(1));
+      expect(all.first, greaterThan(0));
       expect(tester.takeException(), isNull);
     });
 
@@ -499,6 +502,65 @@ void main() {
       final all = offsets(tester);
       expect(all.toSet(), hasLength(1));
       expect(all.first, greaterThan(300));
+    });
+
+    group('horizontal scrollbar', () {
+      final strip = find.byWidgetPredicate(
+        (w) =>
+            w is SingleChildScrollView &&
+            w.scrollDirection == Axis.horizontal &&
+            w.child is SizedBox &&
+            (w.child as SizedBox).child == null,
+      );
+      ScrollPosition stripPosition(WidgetTester tester) => tester
+          .state<ScrollableState>(
+            find.descendant(of: strip, matching: find.byType(Scrollable)),
+          )
+          .position;
+      Widget table() => GoTable<int>(
+            data: List.generate(5, (i) => i),
+            showFooter: false,
+            columns: [
+              _fixed(48, pinned: true, label: 'STT'),
+              _fixed(100, pinned: true, label: 'Code'),
+              for (var i = 0; i < 8; i++) _fixed(150, label: 'C$i'),
+            ],
+          );
+
+      testWidgets('track spans the scrolling columns to the right edge',
+          (tester) async {
+        await pump(tester, table());
+        // The nearest one; the outer scrollbar is the vertical one.
+        final scrollbar =
+            find.ancestor(of: strip, matching: find.byType(Scrollbar)).first;
+        final rect = tester.getRect(scrollbar);
+        // STT 48 + divider + Code 100 + divider.
+        expect(rect.left, 150);
+        expect(rect.right, 800);
+        // The scrollbar sizes its track from the viewport it reports: it must
+        // be as wide as the scrollbar itself.
+        final position = stripPosition(tester);
+        expect(position.viewportDimension, rect.width);
+        final row = tester.state<ScrollableState>(
+          find
+              .ancestor(
+                  of: find.text('C1-0'), matching: find.byType(Scrollable))
+              .first,
+        );
+        expect(position.maxScrollExtent, row.position.maxScrollExtent);
+      });
+
+      testWidgets('follows the rows and drives them', (tester) async {
+        await pump(tester, table());
+        await tester.drag(find.text('C1-2'), const Offset(-200, 0));
+        await tester.pumpAndSettle();
+        expect(stripPosition(tester).pixels, greaterThan(0));
+        expect(offsets(tester).toSet(), {stripPosition(tester).pixels});
+
+        stripPosition(tester).jumpTo(0);
+        await tester.pump();
+        expect(offsets(tester).toSet(), {0});
+      });
     });
   });
 }
