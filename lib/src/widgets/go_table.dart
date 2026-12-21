@@ -9,7 +9,7 @@ class GoTable<T> extends StatelessWidget {
   const GoTable({
     super.key,
     required this.data,
-    this.flexMinWidth = 0,
+    this.flexMinWidth = defaultFlexMinWidth,
     required this.columns,
     this.showFooter = true,
     this.availableRowsPerPage = const [10, 20, 50],
@@ -18,7 +18,11 @@ class GoTable<T> extends StatelessWidget {
     this.totalPages = 1,
     this.actions,
     this.decoration = const GoTableDecoration(),
-  });
+  }) : assert(flexMinWidth >= 0, 'flexMinWidth must not be negative.');
+
+  /// Default [flexMinWidth]: keeps flex columns readable when the screen is
+  /// narrow and the caller did not set a value.
+  static const double defaultFlexMinWidth = 64;
 
   final List<T> data;
 

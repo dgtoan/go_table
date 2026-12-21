@@ -63,7 +63,8 @@ start using the package.
 ```dart
 GoTable<Order>(
   data: orders,
-  // Width shared by the flex columns when the table has to scroll.
+  // Width shared by the flex columns when the table has to scroll
+  // (default 64).
   flexMinWidth: 300,
   columns: [
     GoTableColumn(headerLabel: 'STT', width: 48, pinned: true,

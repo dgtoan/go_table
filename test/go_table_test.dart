@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_table/go_table.dart';
 import 'package:go_table/src/layout/go_table_layout.dart';
@@ -243,6 +244,261 @@ void main() {
       final input = tester.getRect(find.byKey(const ValueKey('input-0')));
       expect(input.left, inInclusiveRange(61, 800));
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('GoTableLayout edge cases', () {
+    test('no columns', () {
+      final layout = GoTableLayout.compute(
+        columns: const [],
+        availableWidth: 500,
+        flexMinWidth: 64,
+      );
+      expect(layout.widths, isEmpty);
+      expect(layout.hasPinned, isFalse);
+      expect(layout.scrollContentWidth, kGoTableTrailingPadding);
+    });
+
+    test('only flex columns fill the screen, or flexMinWidth when narrow', () {
+      final wide = GoTableLayout.compute(
+        columns: [_flex(1), _flex(3)],
+        availableWidth: 409,
+        flexMinWidth: 64,
+      );
+      // 409 - 1 divider - 8 padding = 400.
+      expect(wide.widths, [100, 300]);
+      final narrow = GoTableLayout.compute(
+        columns: [_flex(1), _flex(3)],
+        availableWidth: 50,
+        flexMinWidth: 64,
+      );
+      expect(narrow.widths, [16, 48]);
+      expect(narrow.minTableWidth, 64 + 9);
+    });
+
+    test('all columns pinned means nothing is pinned', () {
+      final layout = GoTableLayout.compute(
+        columns: [_fixed(48, pinned: true), _fixed(48, pinned: true)],
+        availableWidth: 1000,
+        flexMinWidth: 64,
+      );
+      expect(layout.hasPinned, isFalse);
+      expect(layout.pinnedWidth, 0);
+      expect(layout.scrollIndexes, [0, 1]);
+    });
+
+    test('pinned exactly half the width is kept, more is dropped', () {
+      List<GoTableColumn<int>> cols() => [_fixed(99, pinned: true), _flex(1)];
+      expect(
+        GoTableLayout.compute(
+          columns: cols(),
+          availableWidth: 200,
+          flexMinWidth: 64,
+        ).hasPinned,
+        isTrue,
+      );
+      expect(
+        GoTableLayout.compute(
+          columns: cols(),
+          availableWidth: 199,
+          flexMinWidth: 64,
+        ).hasPinned,
+        isFalse,
+      );
+    });
+
+    test('pinned with only fixed scrolling columns ignores flexMinWidth', () {
+      final layout = GoTableLayout.compute(
+        columns: [_fixed(48, pinned: true), _fixed(100), _fixed(100)],
+        availableWidth: 1000,
+        flexMinWidth: 64,
+      );
+      expect(layout.pinnedWidth, 49);
+      expect(layout.scrollContentWidth, 209);
+      expect(layout.minTableWidth, 49 + 209);
+    });
+
+    test('unbounded width uses flexMinWidth and keeps pinning', () {
+      final layout = GoTableLayout.compute(
+        columns: [_fixed(48, pinned: true), _fixed(100), _flex(1)],
+        availableWidth: double.infinity,
+        flexMinWidth: 64,
+      );
+      expect(layout.hasPinned, isTrue);
+      expect(layout.widths[2], 64);
+    });
+  });
+
+  group('GoTable behaviour', () {
+    Future<void> pump(
+      WidgetTester tester,
+      Widget table, {
+      Size size = const Size(800, 600),
+    }) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: table)));
+      await tester.pumpAndSettle();
+    }
+
+    List<double> offsets(WidgetTester tester) => tester
+        .stateList<ScrollableState>(find.byType(Scrollable))
+        .where((s) => '${s.position.runtimeType}' == '_LinkedScrollPosition')
+        .map((s) => s.position.pixels)
+        .toList();
+
+    testWidgets('flexMinWidth defaults to 64', (tester) async {
+      expect(GoTable<int>(data: const [], columns: const []).flexMinWidth, 64);
+      await pump(
+        tester,
+        GoTable<int>(
+          data: const [1],
+          showFooter: false,
+          columns: [
+            for (var i = 0; i < 6; i++) _fixed(150, label: 'C$i'),
+            _flex(1, label: 'N'),
+          ],
+        ),
+      );
+      final cell = find.ancestor(
+        of: find.text('N-1'),
+        matching: find.byType(SizedBox),
+      );
+      expect(tester.getSize(cell.first).width, 64);
+    });
+
+    testWidgets('empty data shows the empty widget, header still scrolls',
+        (tester) async {
+      await pump(
+        tester,
+        GoTable<int>(
+          data: const [],
+          showFooter: false,
+          columns: [
+            _fixed(48, pinned: true, label: 'STT'),
+            for (var i = 0; i < 8; i++) _fixed(150, label: 'C$i'),
+          ],
+        ),
+      );
+      expect(find.text('No data available'), findsOneWidget);
+      await tester.drag(find.text('C1'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      expect(offsets(tester).single, greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'pinned column declared later still shows first and reports '
+        'its own column index', (tester) async {
+      final events = <String>[];
+      final tapped = <int>[];
+      await pump(
+        tester,
+        GoTable<int>(
+          data: const [0, 1],
+          showFooter: false,
+          actions: GoTableActions<int>(
+            onRowTap: tapped.add,
+            onCellKeyEvent: (row, column, data, event) {
+              if (event is KeyDownEvent) events.add('$row:$column');
+              return null;
+            },
+          ),
+          columns: [
+            _fixed(150, label: 'A'),
+            _fixed(60, pinned: true, label: 'P'),
+            _fixed(150, label: 'B'),
+          ],
+        ),
+      );
+      expect(
+        tester.getTopLeft(find.text('P-0')).dx,
+        lessThan(tester.getTopLeft(find.text('A-0')).dx),
+      );
+      Focus.of(tester.element(find.text('P-1'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      Focus.of(tester.element(find.text('B-0'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      expect(events, ['1:1', '0:2']);
+
+      await tester.tap(find.text('P-1'));
+      await tester.tap(find.text('B-0'));
+      expect(tapped, [1, 0]);
+    });
+
+    testWidgets('resizing toggles pinning and keeps lines in step',
+        (tester) async {
+      Widget table() => GoTable<int>(
+            data: List.generate(20, (i) => i),
+            showFooter: false,
+            columns: [
+              _fixed(250, pinned: true, label: 'P'),
+              for (var i = 0; i < 6; i++) _fixed(150, label: 'C$i'),
+              _flex(1, label: 'N'),
+            ],
+          );
+      await pump(tester, table());
+      await tester.drag(find.text('C1'), const Offset(-300, 0));
+      await tester.pumpAndSettle();
+      expect(offsets(tester).toSet(), hasLength(1));
+      final pinnedX = tester.getTopLeft(find.text('P-0')).dx;
+      expect(pinnedX, lessThan(30));
+
+      // Too narrow: the 250 px column scrolls with the rest.
+      tester.view.physicalSize = const Size(450, 600);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(offsets(tester).toSet(), hasLength(1));
+
+      // Very wide: nothing to scroll, every line back at 0.
+      tester.view.physicalSize = const Size(2400, 600);
+      await tester.pumpAndSettle();
+      expect(offsets(tester).toSet(), {0});
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('new data keeps the horizontal offset', (tester) async {
+      Widget table(int n) => GoTable<int>(
+            data: List.generate(n, (i) => i),
+            showFooter: false,
+            columns: [
+              _fixed(48, pinned: true, label: 'STT'),
+              for (var i = 0; i < 8; i++) _fixed(150, label: 'C$i'),
+            ],
+          );
+      await pump(tester, table(5));
+      await tester.drag(find.text('C1'), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+      final offset = offsets(tester).first;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: table(15))));
+      await tester.pumpAndSettle();
+      // Rows 5+ are new.
+      expect(find.text('STT-6'), findsOneWidget);
+      expect(offsets(tester).toSet(), {offset});
+    });
+
+    testWidgets('a fling in one row carries the others', (tester) async {
+      await pump(
+        tester,
+        GoTable<int>(
+          data: List.generate(10, (i) => i),
+          showFooter: false,
+          columns: [
+            _fixed(48, pinned: true, label: 'STT'),
+            for (var i = 0; i < 12; i++) _fixed(150, label: 'C$i'),
+          ],
+        ),
+      );
+      await tester.fling(find.text('C1-4'), const Offset(-300, 0), 2000);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(offsets(tester).toSet(), hasLength(1));
+      await tester.pumpAndSettle();
+      final all = offsets(tester);
+      expect(all.toSet(), hasLength(1));
+      expect(all.first, greaterThan(300));
     });
   });
 }

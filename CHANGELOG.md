@@ -2,14 +2,15 @@
 
 ### Breaking changes
 
-* `GoTable.minWidth` is replaced by `flexMinWidth` (default `0`). The table now
+* `GoTable.minWidth` is replaced by `flexMinWidth` (default `64`, `GoTable.defaultFlexMinWidth`). The table now
   computes its own minimum width: `Σ width of fixed columns + 1 px divider
   between columns + 8 px trailing padding + flexMinWidth`. Adding a fixed
   column no longer squeezes the flex columns. On a wider screen the flex
   columns share the extra space by `flex`. Without flex columns the space
   right of the last column stays empty.
   Migration: `flexMinWidth = old minWidth − Σ fixed widths − dividers − 8`;
-  drop the parameter when the table has no flex column.
+  drop the parameter when the table has no flex column
+  (it is ignored then).
 
 ### Features
 
