@@ -105,6 +105,7 @@ class _GoTableContentState<T> extends State<GoTableContent<T>> {
                   child: GoTableSplitRow(
                     layout: layout,
                     controller: _headerScrollController,
+                    pinnedDividerColor: widget.decoration.pinnedDividerColor,
                     cellBuilder: (columnIndex) =>
                         _buildHeaderCell(context, columnIndex),
                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_table/src/extensions/widget_list_separator.dart';
 import 'package:go_table/src/layout/go_table_layout.dart';
+import 'package:go_table/src/models/go_table_decoration.dart';
 
 /// One table line (the header or a data row): the pinned cells, then the
 /// other cells in a horizontal scrollable linked to every other line.
@@ -13,6 +14,7 @@ class GoTableSplitRow extends StatelessWidget {
     required this.layout,
     required this.controller,
     required this.cellBuilder,
+    this.pinnedDividerColor,
   });
 
   final GoTableLayout layout;
@@ -20,6 +22,10 @@ class GoTableSplitRow extends StatelessWidget {
 
   /// Builds the cell of the column at this index of the column list.
   final Widget Function(int columnIndex) cellBuilder;
+
+  /// Color of the divider after the pinned cells; see
+  /// [GoTableDecoration.pinnedDividerColor].
+  final Color? pinnedDividerColor;
 
   List<Widget> _cells(List<int> indexes) => [
         for (final i in indexes)
@@ -35,7 +41,12 @@ class GoTableSplitRow extends StatelessWidget {
         children: [
           if (layout.hasPinned) ...[
             ..._cells(layout.pinnedIndexes),
-            const VerticalDivider(width: kGoTableDividerWidth),
+            VerticalDivider(
+              width: kGoTablePinnedDividerWidth,
+              thickness: kGoTablePinnedDividerWidth,
+              color:
+                  pinnedDividerColor ?? Theme.of(context).colorScheme.outline,
+            ),
           ],
           Expanded(
             // A horizontal scroll repaints only the scrolling part of each

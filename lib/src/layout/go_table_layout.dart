@@ -4,6 +4,10 @@ import 'package:go_table/src/models/go_table_column.dart';
 /// Width of the divider drawn between two cells.
 const double kGoTableDividerWidth = 1;
 
+/// Width of the stronger divider between the pinned and the scrolling
+/// columns.
+const double kGoTablePinnedDividerWidth = 2;
+
 /// Empty space after the last scrolling column, so the vertical scrollbar
 /// does not cover it.
 const double kGoTableTrailingPadding = 8;
@@ -26,7 +30,8 @@ class GoTableLayout {
   /// Computes the layout of [columns] for a table [availableWidth] wide.
   ///
   /// The table is at least `Σ width + dividers + trailing padding +
-  /// flexMinWidth` wide. When there is more room, the flex columns share the
+  /// Σ flex × flexMinWidth` wide: [flexMinWidth] is the narrowest width of
+  /// one flex unit. When there is more room, the flex columns share the
   /// extra space by their flex. Pinned columns are dropped back into the
   /// scrolling part when they would take more than half of [availableWidth],
   /// so a narrow screen can still scroll to every column.
@@ -43,11 +48,12 @@ class GoTableLayout {
 
     double pinnedWidth = 0;
     if (pinnedIndexes.isNotEmpty && scrollIndexes.isNotEmpty) {
-      // One divider after each pinned cell, the last one separating the
-      // pinned part from the scrolling part.
+      // One divider between two pinned cells, then the stronger one
+      // separating the pinned part from the scrolling part.
       for (final i in pinnedIndexes) {
         pinnedWidth += columns[i].width! + kGoTableDividerWidth;
       }
+      pinnedWidth += kGoTablePinnedDividerWidth - kGoTableDividerWidth;
       if (availableWidth.isFinite && pinnedWidth > availableWidth / 2) {
         pinnedWidth = 0;
       }
@@ -74,9 +80,10 @@ class GoTableLayout {
     }
 
     final scrollViewportWidth = availableWidth - pinnedWidth;
+    final minFlexWidth = flexMinWidth * totalFlex;
     double flexWidth = 0;
     if (totalFlex > 0) {
-      flexWidth = flexMinWidth;
+      flexWidth = minFlexWidth;
       if (scrollViewportWidth.isFinite &&
           scrollViewportWidth - fixedScrollWidth > flexWidth) {
         flexWidth = scrollViewportWidth - fixedScrollWidth;
@@ -96,8 +103,7 @@ class GoTableLayout {
       scrollIndexes: List.unmodifiable(scrollIndexes),
       pinnedWidth: pinnedWidth,
       scrollContentWidth: fixedScrollWidth + flexWidth,
-      minTableWidth:
-          pinnedWidth + fixedScrollWidth + (totalFlex > 0 ? flexMinWidth : 0),
+      minTableWidth: pinnedWidth + fixedScrollWidth + minFlexWidth,
     );
   }
 

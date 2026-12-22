@@ -42,6 +42,7 @@ class GoTableRow<T> extends StatelessWidget {
             child: GoTableSplitRow(
               layout: layout,
               controller: scrollController,
+              pinnedDividerColor: decoration.pinnedDividerColor,
               cellBuilder: (columnIndex) => _GoTableCell(
                 rowData: data[index],
                 column: columns[columnIndex],

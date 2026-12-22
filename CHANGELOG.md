@@ -1,3 +1,19 @@
+## 2.1.0
+
+### Behavior change
+
+* `flexMinWidth` is now the narrowest width of **one flex unit**: a column
+  with `flex: n` is at least `n × flexMinWidth` wide, and the table at least
+  `Σ width + dividers + 8 + Σ flex × flexMinWidth`. Before, all flex columns
+  shared one `flexMinWidth`, so raising a column's flex did not widen it on
+  a narrow screen. Migration: `flexMinWidth = old value / Σ flex`.
+
+### Features
+
+* The divider between the pinned and the scrolling columns is stronger:
+  2 px, `colorScheme.outline` by default, or
+  `GoTableDecoration.pinnedDividerColor`. The pinned part is 1 px wider.
+
 ## 2.0.1
 
 * Fix the horizontal scrollbar with pinned columns: its track ended about one

@@ -4,6 +4,10 @@ class GoTableDecoration {
   final Color? headerBackgroundColor;
   final Color Function(int rowIndex) rowBackgroundColor;
   final Color? dividerColor;
+
+  /// Color of the stronger divider between the pinned and the scrolling
+  /// columns; the theme's `colorScheme.outline` when null.
+  final Color? pinnedDividerColor;
   final Color focusColor;
   final IconData filterIcon;
   final IconData filterEnabledIcon;
@@ -23,6 +27,7 @@ class GoTableDecoration {
     this.headerBackgroundColor,
     this.rowBackgroundColor = defaultRowBackgroundColor,
     this.dividerColor,
+    this.pinnedDividerColor,
     this.focusColor = Colors.blue,
     this.filterIcon = Icons.filter_list_off,
     this.filterEnabledIcon = Icons.filter_list,

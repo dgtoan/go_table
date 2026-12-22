@@ -21,13 +21,13 @@ GoTableColumn<int> _flex(int flex, {String? label}) => GoTableColumn<int>(
 
 void main() {
   group('GoTableLayout', () {
-    test('flex columns get flexMinWidth when the screen is narrow', () {
+    test('flex columns get flexMinWidth per flex unit when narrow', () {
       final layout = GoTableLayout.compute(
         columns: [_fixed(48), _fixed(100), _flex(1), _flex(2)],
         availableWidth: 400,
-        flexMinWidth: 300,
+        flexMinWidth: 100,
       );
-      // 48 + 100 + 3 dividers + 8 trailing padding.
+      // 48 + 100 + 3 dividers + 8 trailing padding, then 3 flex units.
       expect(layout.widths, [48, 100, 100, 200]);
       expect(layout.scrollContentWidth, 159 + 300);
       expect(layout.minTableWidth, 159 + 300);
@@ -38,7 +38,7 @@ void main() {
       final layout = GoTableLayout.compute(
         columns: [_fixed(48), _fixed(100), _flex(1), _flex(2)],
         availableWidth: 1059,
-        flexMinWidth: 300,
+        flexMinWidth: 100,
       );
       expect(layout.widths, [48, 100, 300, 600]);
       expect(layout.scrollContentWidth, 1059);
@@ -83,9 +83,10 @@ void main() {
       );
       expect(layout.pinnedIndexes, [1, 2]);
       expect(layout.scrollIndexes, [0, 3]);
-      expect(layout.pinnedWidth, 98);
-      // 800 - 98 pinned - (100 + 1 divider + 8 padding).
-      expect(layout.widths[3], 593);
+      // 48 + 1 divider + 48 + 2 pinned divider.
+      expect(layout.pinnedWidth, 99);
+      // 800 - 99 pinned - (100 + 1 divider + 8 padding).
+      expect(layout.widths[3], 592);
       expect(layout.pinnedWidth + layout.scrollContentWidth, 800);
     });
 
@@ -259,7 +260,9 @@ void main() {
       expect(layout.scrollContentWidth, kGoTableTrailingPadding);
     });
 
-    test('only flex columns fill the screen, or flexMinWidth when narrow', () {
+    test(
+        'only flex columns fill the screen, or flexMinWidth per unit when narrow',
+        () {
       final wide = GoTableLayout.compute(
         columns: [_flex(1), _flex(3)],
         availableWidth: 409,
@@ -272,8 +275,8 @@ void main() {
         availableWidth: 50,
         flexMinWidth: 64,
       );
-      expect(narrow.widths, [16, 48]);
-      expect(narrow.minTableWidth, 64 + 9);
+      expect(narrow.widths, [64, 192]);
+      expect(narrow.minTableWidth, 4 * 64 + 9);
     });
 
     test('all columns pinned means nothing is pinned', () {
@@ -288,7 +291,8 @@ void main() {
     });
 
     test('pinned exactly half the width is kept, more is dropped', () {
-      List<GoTableColumn<int>> cols() => [_fixed(99, pinned: true), _flex(1)];
+      // 98 + 2 pinned divider = 100.
+      List<GoTableColumn<int>> cols() => [_fixed(98, pinned: true), _flex(1)];
       expect(
         GoTableLayout.compute(
           columns: cols(),
@@ -307,15 +311,26 @@ void main() {
       );
     });
 
+    test('raising a flex raises the minimum width with the default', () {
+      GoTableLayout narrow(int nameFlex) => GoTableLayout.compute(
+            columns: [_fixed(100), _flex(nameFlex), _flex(1)],
+            availableWidth: 200,
+            flexMinWidth: GoTable.defaultFlexMinWidth,
+          );
+      expect(narrow(1).widths, [100, 64, 64]);
+      expect(narrow(4).widths, [100, 256, 64]);
+      expect(narrow(4).minTableWidth, 100 + 2 + 8 + 5 * 64);
+    });
+
     test('pinned with only fixed scrolling columns ignores flexMinWidth', () {
       final layout = GoTableLayout.compute(
         columns: [_fixed(48, pinned: true), _fixed(100), _fixed(100)],
         availableWidth: 1000,
         flexMinWidth: 64,
       );
-      expect(layout.pinnedWidth, 49);
+      expect(layout.pinnedWidth, 50);
       expect(layout.scrollContentWidth, 209);
-      expect(layout.minTableWidth, 49 + 209);
+      expect(layout.minTableWidth, 50 + 209);
     });
 
     test('unbounded width uses flexMinWidth and keeps pinning', () {
@@ -534,8 +549,8 @@ void main() {
         final scrollbar =
             find.ancestor(of: strip, matching: find.byType(Scrollbar)).first;
         final rect = tester.getRect(scrollbar);
-        // STT 48 + divider + Code 100 + divider.
-        expect(rect.left, 150);
+        // STT 48 + divider + Code 100 + pinned divider.
+        expect(rect.left, 151);
         expect(rect.right, 800);
         // The scrollbar sizes its track from the viewport it reports: it must
         // be as wide as the scrollbar itself.
@@ -560,6 +575,63 @@ void main() {
         stripPosition(tester).jumpTo(0);
         await tester.pump();
         expect(offsets(tester).toSet(), {0});
+      });
+    });
+
+    group('pinned divider', () {
+      Iterable<VerticalDivider> pinnedDividers(WidgetTester tester) => tester
+          .widgetList<VerticalDivider>(find.byType(VerticalDivider))
+          .where((d) => d.width == kGoTablePinnedDividerWidth);
+      Widget table({GoTableDecoration? decoration, bool pinned = true}) =>
+          GoTable<int>(
+            data: const [0, 1],
+            showFooter: false,
+            decoration: decoration ?? const GoTableDecoration(),
+            columns: [
+              _fixed(48, pinned: pinned, label: 'STT'),
+              _fixed(100, pinned: pinned, label: 'Code'),
+              _flex(1, label: 'Name'),
+            ],
+          );
+
+      testWidgets('one stronger divider per line after the pinned cells',
+          (tester) async {
+        await pump(tester, table());
+        final dividers = pinnedDividers(tester).toList();
+        // Header + 2 rows.
+        expect(dividers, hasLength(3));
+        final outline = Theme.of(
+          tester.element(find.byType(GoTable<int>)),
+        ).colorScheme.outline;
+        for (final d in dividers) {
+          expect(d.thickness, kGoTablePinnedDividerWidth);
+          expect(d.color, outline);
+        }
+        // The other dividers stay thin.
+        expect(
+          tester
+              .widgetList<VerticalDivider>(find.byType(VerticalDivider))
+              .where((d) => d.width == kGoTableDividerWidth),
+          hasLength(3),
+        );
+      });
+
+      testWidgets('takes pinnedDividerColor and is absent without pinning',
+          (tester) async {
+        await pump(
+          tester,
+          table(
+            decoration: const GoTableDecoration(
+              pinnedDividerColor: Color(0xFF123456),
+            ),
+          ),
+        );
+        expect(
+          pinnedDividers(tester).map((d) => d.color).toSet(),
+          {const Color(0xFF123456)},
+        );
+        await pump(tester, table(pinned: false));
+        expect(pinnedDividers(tester), isEmpty);
       });
     });
   });

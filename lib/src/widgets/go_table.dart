@@ -20,18 +20,20 @@ class GoTable<T> extends StatelessWidget {
     this.decoration = const GoTableDecoration(),
   }) : assert(flexMinWidth >= 0, 'flexMinWidth must not be negative.');
 
-  /// Default [flexMinWidth]: keeps flex columns readable when the screen is
-  /// narrow and the caller did not set a value.
+  /// Default [flexMinWidth]: keeps a `flex: 1` column readable when the
+  /// screen is narrow and the caller did not set a value.
   static const double defaultFlexMinWidth = 64;
 
   final List<T> data;
 
-  /// Width shared by the flex columns when the table has to scroll.
+  /// Narrowest width of one flex unit: a column with `flex: n` is never
+  /// narrower than `n × flexMinWidth`.
   ///
   /// The table is never narrower than the sum of the fixed column widths,
-  /// the dividers and this value, so adding a fixed column no longer squeezes
-  /// the flex columns. When the screen is wider, the flex columns take all
-  /// the extra space. Ignored when no column uses flex.
+  /// the dividers and `Σ flex × flexMinWidth`, so adding a fixed column does
+  /// not squeeze the flex columns and raising a column's flex widens it. When
+  /// the screen is wider, the flex columns take all the extra space by flex.
+  /// Ignored when no column uses flex.
   final double flexMinWidth;
   final List<GoTableColumn<T>> columns;
   final bool showFooter;
